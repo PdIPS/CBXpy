@@ -1,7 +1,7 @@
 import numpy as np
 from typing import Callable
 from numpy.typing import ArrayLike
-from scipy.special import logsumexp
+from cbx.utils.numpy_utils import logsumexp
 
 from .pdyn import compute_mat_sqrt
 from .cbo import CBO

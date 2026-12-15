@@ -18,7 +18,7 @@ from numpy.typing import ArrayLike
 import numpy as np
 from numpy.lib.stride_tricks import as_strided
 from numpy.random import Generator, MT19937
-from scipy.special import logsumexp as logsumexp_scp
+from cbx.utils.numpy_utils import logsumexp
 
         
 class post_process_default:
@@ -582,7 +582,7 @@ class compute_consensus_default:
     def __call__(self, energy, x, alpha):
         weights = - alpha * energy
         coeff_expan = tuple([Ellipsis] + [None for i in range(x.ndim-2)])
-        coeffs = np.exp(weights - logsumexp_scp(weights, axis=-1, keepdims=True))[coeff_expan]
+        coeffs = np.exp(weights - logsumexp(weights, axis=-1, keepdims=True))[coeff_expan]
         self.check_coeffs(coeffs)
         return (x * coeffs).sum(axis=1, keepdims=True), energy
     
@@ -900,7 +900,7 @@ class CBXDynamic(ParticleDynamic):
     
         """                       
         weights = - self.alpha * self.energy
-        coeffs = np.exp(weights - logsumexp_scp(weights, axis=(-1,), keepdims=True))
+        coeffs = np.exp(weights - logsumexp(weights, axis=(-1,), keepdims=True))
       
         D = self.drift[...,None] * self.drift[...,None,:]
         D = np.sum(D * coeffs[..., None, None], axis = -3)

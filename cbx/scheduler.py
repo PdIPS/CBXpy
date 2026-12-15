@@ -7,7 +7,7 @@ This module implements the  schedulers employed in conensus based schemes.
 """
 
 import numpy as np
-from scipy.special import logsumexp
+from cbx.utils.numpy_utils import logsumexp
 import warnings
 
 class param_update():
@@ -191,28 +191,61 @@ def bisection_solve(f, low, high, max_it = 100, thresh = 1e-2, verbosity=0):
         The low initial value for the bisection, should be an array of size (M,)
     high: Array
         The high initial value for the bisection, should be an array of size (M,)
-    
-    
+
+
+    Notes
+    -----
+    The bisection runs in log space whenever the bracket is strictly positive.
+    Both callers in this package solve for :math:`\alpha`, a positive scale
+    parameter whose plausible range spans many orders of magnitude, and a
+    linear bisection cannot resolve that: ``max_it`` halvings of
+    :math:`[\text{low}, \text{high}]` reach a resolution of
+    :math:`(\text{high}-\text{low})/2^{\text{max_it}}`, so with the
+    ``effective_sample_size`` default ``solve_max_it=15`` and ``maximum=1e9``
+    the smallest value the solver can return is about :math:`1.5\cdot10^{4}`
+    -- it then returns that floor as though it were a root. In log space the
+    same 15 steps resolve the exponent to better than :math:`10^{-3}` decades
+    over any range these schedulers use.
+
+
     Returns
     -------
     roots of the function f
     """
+    # copies: the loop narrows the bracket in place, and the caller's arrays
+    # should not be consumed by that
+    low, high = np.array(low, dtype=float), np.array(high, dtype=float)
+    use_log = bool(np.all(low > 0) and np.all(high > 0))
+    if use_log:
+        lo, hi, g = np.log(low), np.log(high), lambda u: f(np.exp(u))
+    else:
+        lo, hi, g = low, high, f
+
+    # f is non-increasing, so a usable bracket has f(lo) > 0 > f(hi). Outside
+    # it every iteration is a no-op and the value returned is a bound rather
+    # than a root -- the silent failure this routine is easiest to misuse for.
+    if np.any((g(lo) < 0) | (g(hi) > 0)):
+        warnings.warn('bisection_solve: the root is not bracketed by '
+                      '[low, high] for at least one run; the value returned '
+                      'for those runs is a bound, not a solution.',
+                      stacklevel=2)
+
     it = 0
-    x = high
+    x = (lo + hi)/2
     term = False
-    idx = np.arange(len(low))
+    idx = np.arange(len(lo))
     while not term:
-        x = (low + high)/2
-        fx = f(x)
+        x = (lo + hi)/2
+        fx = g(x)
         gtzero = np.where(fx[idx] > 0)[0]
         ltzero  = np.where(fx[idx] < 0)[0]
         # update low and high
-        low[idx[gtzero]] = x[idx[gtzero]]
-        high[idx[ltzero]]  = x[idx[ltzero]]
+        lo[idx[gtzero]] = x[idx[gtzero]]
+        hi[idx[ltzero]]  = x[idx[ltzero]]
         # update running idx and iteration
         idx = np.where(np.abs(fx) > thresh)[0]
         it += 1
         term = (it > max_it) | (len(idx) == 0)
     if verbosity > 0:
         print('Finishing after ' + str(it) + ' Iterations')
-    return x
+    return np.exp(x) if use_log else x

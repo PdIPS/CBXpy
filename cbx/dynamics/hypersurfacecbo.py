@@ -1,6 +1,6 @@
 from cbx.dynamics import CBO
 import numpy as np
-from scipy.special import logsumexp as logsumexp_scp
+from cbx.utils.numpy_utils import logsumexp
 
 #%%
 class signedDistance:
@@ -78,7 +78,7 @@ def compute_consensus_rescale(energy, x, alpha):
     emin = np.min(energy, axis=-1, keepdims=True)
     weights = - alpha * (energy - emin)
     coeff_expan = tuple([Ellipsis] + [None for i in range(x.ndim-2)])
-    coeffs = np.exp(weights - logsumexp_scp(weights, axis=-1, keepdims=True))[coeff_expan]
+    coeffs = np.exp(weights - logsumexp(weights, axis=-1, keepdims=True))[coeff_expan]
 
     return (x * coeffs).sum(axis=1, keepdims=True), energy
 
